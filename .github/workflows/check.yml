@@ -1,15 +1,17 @@
 # Runs every driver for one lap on three maps whenever someone pushes or opens a
 # pull request, so broken submissions are caught before race day.
+#
+# It runs in the same Python 3.9 image as the Dockerfile, so the check and race
+# day use the same setup, and it keeps working when GitHub updates its machines
+# (newer Ubuntu runners no longer ship Python 3.9).
 name: check drivers
 on: [push, pull_request]
 jobs:
   check:
     runs-on: ubuntu-latest
+    container: python:3.9-slim-bookworm
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.9"
       - run: sh scripts/install.sh
       - run: python race.py check --all
