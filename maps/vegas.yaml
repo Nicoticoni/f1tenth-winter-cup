@@ -1,0 +1,13 @@
+image: vegas.png
+resolution: 0.050000
+origin: [-11.606540, -27.320793, 0.000000]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196
+
+
+# Where the pole car starts and where the start/finish line is: [x, y, heading]
+start_pose: [88.443, 61.079, -2.7248]
+
+# This track is long: allow more time per lap before a car is called DNF.
+lap_time_limit: 240

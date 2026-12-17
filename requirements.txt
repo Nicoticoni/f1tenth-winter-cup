@@ -1,0 +1,18 @@
+# Pinned versions that are tested together. Install with scripts/install.sh,
+# which first pins pip/setuptools: gym 0.19.0 only builds with pip<24.1 and setuptools<66.
+# Python 3.9 or 3.10.
+gym==0.19.0
+f110-gym @ https://github.com/f1tenth/f1tenth_gym/archive/4fdb9c7e6fb7c701290f4dc18377d07c1681724f.zip
+numpy==1.22.0
+scipy==1.11.4
+numba==0.60.0
+llvmlite==0.43.0
+pillow==11.3.0
+PyYAML==6.0.3
+pyglet==1.4.11
+PyOpenGL==3.1.10
+cloudpickle==1.6.0
+future==1.0.0
+# for --video
+imageio==2.37.0
+imageio-ffmpeg==0.6.0

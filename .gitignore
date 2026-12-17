@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+results/
+maps/generated/
+# Keep the race map off GitHub: only the README in maps/secret is committed.
+maps/secret/*
+!maps/secret/README.md

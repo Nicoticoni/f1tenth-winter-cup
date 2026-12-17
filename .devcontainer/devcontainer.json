@@ -1,0 +1,14 @@
+{
+  "name": "Winter Cup simulator",
+  "build": { "dockerfile": "../Dockerfile", "context": ".." },
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "hostRequirements": { "cpus": 2 },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python"],
+      "settings": { "python.defaultInterpreterPath": "/usr/local/bin/python" }
+    },
+    "codespaces": { "openFiles": ["GETTING_STARTED.md"] }
+  },
+  "postCreateCommand": "python race.py drivers"
+}

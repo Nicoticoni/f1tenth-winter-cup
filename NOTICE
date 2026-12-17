@@ -1,0 +1,7 @@
+This repository uses the F1TENTH gym (https://github.com/f1tenth/f1tenth_gym),
+MIT License, Copyright (c) 2020 Joseph Auckley, Matthew O'Kelly, Aman Sinha,
+Hongrui Zheng. The maps berlin, example and vegas in maps/ come from that
+project and are redistributed under its MIT License.
+
+The practice_1, practice_2 and practice_3 maps were generated with
+tools/make_track.py in this repository.
