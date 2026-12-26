@@ -1,0 +1,27 @@
+# Builds the image that Codespaces and race day use, whenever its setup changes,
+# and runs the kit in it: once as a Codespace, once the way ORGANIZER.md says.
+name: build image
+on:
+  push:
+    paths: [Dockerfile, requirements.txt, "scripts/**", ".devcontainer/**", ".github/workflows/image.yml"]
+  pull_request:
+    paths: [Dockerfile, requirements.txt, "scripts/**", ".devcontainer/**", ".github/workflows/image.yml"]
+jobs:
+  codespace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx --yes @devcontainers/cli up --workspace-folder .
+      - run: npx --yes @devcontainers/cli exec --workspace-folder . git --version
+      - run: npx --yes @devcontainers/cli exec --workspace-folder . python race.py timetrial gap_follow --map berlin --laps 1 --video --out results/test
+      - run: test -s results/test/timetrial.mp4
+  race-day:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t winter-cup .
+      - run: docker run --rm --network none -v "$PWD":/workspace winter-cup python race.py check --all
+      - run: docker run --rm --network none -v "$PWD":/workspace winter-cup python race.py cup --with-samples --map practice_1 --laps 1 --video --out results/cup
+      - run: test -s results/cup/cup.md && test -s results/cup/final/leg2.mp4
