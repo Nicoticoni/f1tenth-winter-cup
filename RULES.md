@@ -1,13 +1,13 @@
 # Winter Cup rules
 
-The short version: write `drivers/<your_team>/driver.py`, make it fast on
+The short version: write `drivers/<your_name>/driver.py`, make it fast on
 tracks it has never seen, don't cheat, submit before the deadline.
 
 ## Key dates
 
 | What | When |
 |---|---|
-| Kit released | *[date]* |
+| Kit released | Sat Dec 26, 2026 |
 | Submission deadline | Thu Jan 21, 2027, 11:59 PM CT |
 | Race day, streamed on Teams | Fri Jan 22, 2027, time to be announced |
 
@@ -31,11 +31,15 @@ Anyone on the team. Everyone enters on their own: one person, one driver.
 
 **How to submit:** open a pull request to the Winter Cup repo that only
 adds or changes files in your own folder. The automatic check on the pull
-request must pass.
+request must pass. [GETTING_STARTED.md](GETTING_STARTED.md#6-submit-your-driver)
+shows how, step by step.
+Pull requests are public, so other people can see your code once you open
+one. You may wait until close to the deadline, but leave time to fix a
+failed check.
 You can update your submission as often as you like before the deadline.
 What's in the repo at the deadline is what races.
 
-Run `python race.py check <team_name>` before you submit. If it says
+Run `python race.py check <your_name>` before you submit. If it says
 "All good", your driver loads, finishes laps and is fast enough to compute.
 
 ## 3. What your driver may use
@@ -102,6 +106,10 @@ of 4 cars, and a final of 4 cars.
 - **Crash:** touching a wall adds **5 seconds**. The car is put back where it
   was about 1 second earlier, stopped, and carries on. If another car is near
   that spot, it is put back a little further so it doesn't land on anyone.
+- **Wrong way:** driving more than **3 meters** backwards around the lap
+  counts as a crash: 5 seconds, and the car is put back a little before the
+  spot where it turned around, facing the right way, stopped. Backing up a
+  short way to get off a wall is fine.
 - **The chequered flag:** the first car to complete all laps finishes the
   race. Every other car finishes the next time it crosses the line, even if
   it is a lap or more behind ("+1 lap"). Cars that haven't crossed the line
@@ -115,7 +123,7 @@ of 4 cars, and a final of 4 cars.
   a DNF.
 - The lap limit is only a safety net: a normal lap takes 30 to 60 seconds.
   It catches a car that keeps moving but never completes a lap, for example
-  one driving in circles or the wrong way, so a race can't run forever.
+  one that creeps along, so a race can't run forever.
 
 ### Round 1: time trial (qualifying)
 
@@ -148,6 +156,8 @@ qualifying order. Leg 2 reverses the grid. Most points wins the Winter Cup.
 
 - The car that runs into another car from behind gets the crash penalty and
   is put back. If two cars touch side by side, both do.
+- A car that is going the wrong way, or backing up, is always the one at
+  fault when it touches a car going the right way.
 - Only the moment of contact is judged, so two cars rubbing for a while get
   one penalty, not one every step.
 - Finished and retired cars leave the track straight away, so they block

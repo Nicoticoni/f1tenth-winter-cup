@@ -9,13 +9,19 @@ repo adds the race on top: a simple driver interface, lap timing, crash
 penalties, time trials, races of up to 4 cars, a heats-and-final format,
 results tables and video replays.
 
+![Four cars racing on the berlin map](docs/race.gif)
+
+**Submissions close Thu Jan 21, 2027, 11:59 PM CT. Race day is Fri Jan 22, 2027.**
+
 - New here? Read **[GETTING_STARTED.md](GETTING_STARTED.md)**.
 - The rules and the submission format are in **[RULES.md](RULES.md)**.
 - Running race day: **[ORGANIZER.md](ORGANIZER.md)**.
 
 ## Set up (pick one)
 
-**1. GitHub Codespaces (nothing to install).** On the repo page press
+Press **Fork** first, so you have your own copy to work in and submit from.
+
+**1. GitHub Codespaces (nothing to install).** On your fork's page press
 **Code → Codespaces → Create codespace on main**. The first start builds the
 simulator image (a few minutes); after that it opens straight into VS Code in
 your browser with everything ready.

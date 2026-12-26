@@ -6,8 +6,12 @@ around the track and the rest of the break to make it fast.
 
 ## 1. Open the simulator
 
-Easiest: on the repo's GitHub page press **Code → Codespaces → Create codespace
-on main**. Wait for it to build the first time. You get VS Code in your browser
+First make your own copy of the repo: sign in to GitHub and press **Fork** at
+the top right of the [Winter Cup page](https://github.com/Nicoticoni/f1tenth-winter-cup).
+You work in your fork and submit from it later.
+
+Easiest way to run it: on **your fork's** page press **Code → Codespaces →
+Create codespace on main**. Wait for it to build the first time. You get VS Code in your browser
 with a terminal at the bottom. (Other ways to set up are in the README.)
 
 In the terminal, run:
@@ -94,7 +98,34 @@ python race.py check team_rocket
 
 It drives one lap on three maps and tells you if anything fails: errors,
 crashes out, or being too slow to compute (each `act()` call gets 20 ms).
-Then submit as RULES.md describes.
+
+## 6. Submit your driver
+
+Save your work to your fork. In the terminal, with your own folder name:
+
+```bash
+git add drivers/team_rocket
+git commit -m "Add team_rocket"
+git push
+```
+
+Then open the pull request:
+
+1. Go to your fork's page on GitHub and press **Contribute → Open pull
+   request**. (No button? Press **Pull requests → New pull request**.)
+2. Check that the list of changed files shows only your own folder, and press
+   **Create pull request**.
+3. The check starts once the organizer approves it (GitHub asks for this the
+   first time you contribute). A green check means your driver is valid. On a
+   red X, press **Details** to see what failed.
+
+To update your driver before the deadline, commit and push again: an open
+pull request updates by itself. If it was already merged, open a new one.
+
+If the kit gets an update, press **Sync fork** on your fork's page and run
+`git pull`.
+
+**Pull requests are public:** others can see your code once you open one.
 
 ## Ideas to go faster
 
@@ -108,7 +139,8 @@ Then submit as RULES.md describes.
 - Racing others: watch for cars in your scan and pass on the side with more
   room. Running into a car from behind costs you 5 seconds, and in leg 2 of
   the heats and final the grid is reversed, so the fast cars start at the back.
-- Don't turn around when you're boxed in: driving the wrong way earns no laps.
+- Don't turn around when you're boxed in: slow down and wait for a gap.
+  Driving the wrong way costs 5 seconds, like a crash.
 
 ## Learning more
 
@@ -131,4 +163,6 @@ What you write here is a good head start for the real cars in the spring.
   Positive is left.
 - `late steps` in the results: your `act()` took longer than 20 ms. Those
   commands were thrown away and the car kept its previous command.
+- `git push` is refused: you are probably in a copy of the original repo, not
+  your fork. Open the Codespace from your fork.
 - Ask in the team chat. Paste the command you ran and the error.

@@ -76,6 +76,8 @@ nobody depends on a package that arrives too late to test with.
 
 ## Collecting submissions
 
+- The check on someone's first pull request waits for you: open the pull
+  request and press **Approve workflows to run**. Look at the changed files first.
 - With pull requests: merge each one that only touches its own
   `drivers/<team>/` folder and passes the check. Read the diff: look for
   file or network access, imports of `winter_cup` internals or `f110_gym`,
@@ -143,6 +145,10 @@ per minute of video.
 
 - Share your screen and play the MP4s in a video player (VLC, or your
   browser). Videos are 1280x720, 25 fps, real speed, with a live leaderboard.
+  The leaderboard shows the order on track. Penalties appear in orange next to
+  the name (+5 s) and are added when the car finishes, so a car can still lose
+  a place after it crosses the line. A car that jumps back a little was put
+  back after a crash or for driving the wrong way.
 - Suggested run of show: intro and rules (5 min), time trial ghost replay
   with commentary, standings (`results.md` rendered on GitHub looks good),
   heat A, heat B, the final, winners and a quick look at the winning code.
@@ -185,8 +191,10 @@ If you change one, say so in RULES.md before the deadline.
 - Finished and retired cars are taken off the track so they don't block anyone.
 - Every race loads each driver fresh, so nothing a driver keeps in memory
   carries over from qualifying to the heats or from leg 1 to leg 2.
-- A driver can turn around and drive the wrong way (a simple Follow the Gap
-  car does this when it's boxed in at the start). It earns no laps that way.
-  Watch for it in the replays; if it causes crashes, it's your call.
+- The runner knows how far around the lap every spot on the track is. A car
+  that ends up more than 3 m behind the furthest point it reached gets a
+  wrong-way crash, and is put back at least 2 m before the spot where it
+  turned, further each time it turns around again at the same place. In a
+  contact, a car moving the wrong way is at fault.
 - Results with the same inputs are deterministic: rerunning a race gives the
   same times (unless a driver uses randomness).
