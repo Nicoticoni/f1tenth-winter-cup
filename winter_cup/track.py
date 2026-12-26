@@ -7,6 +7,8 @@ import numpy as np
 import yaml
 from PIL import Image
 from scipy.ndimage import distance_transform_edt
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import dijkstra
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAPS_DIR = os.path.join(REPO, "maps")
@@ -25,6 +27,9 @@ class Track:
     line_right: float         # ... and this far right
     start_was_guessed: bool = False
     lap_time_limit: float = 120.0  # seconds per lap before a car is called DNF (yaml: lap_time_limit)
+    lap_length: float = 0.0   # shortest way around (m), known once progress() has been used
+    _progress: np.ndarray = None
+    _cell: int = 1            # pixels per cell of the progress grid
 
     # ---- coordinates -------------------------------------------------
     @property
@@ -88,6 +93,69 @@ class Track:
         if -self.line_right <= lateral <= self.line_left:
             return sign, frac
         return 0, 0.0
+
+    # ---- which way round ----------------------------------------------
+    def progress(self, x, y):
+        """Meters from the start line to (x, y), going the right way around the lap:
+        about 0 just past the line, about ``lap_length`` just behind it."""
+        if self._progress is None:
+            self._build_progress()
+        col, row = self.world_to_pixel(x, y)
+        r = min(max(int(round(float(row) / self._cell)), 0), self._progress.shape[0] - 1)
+        c = min(max(int(round(float(col) / self._cell)), 0), self._progress.shape[1] - 1)
+        return float(self._progress[r, c])
+
+    def progress_change(self, a, b):
+        """Progress from value ``a`` to value ``b`` the short way around: > 0 is forwards."""
+        half = self.lap_length / 2
+        return (b - a + half) % self.lap_length - half
+
+    def faces_forward(self, x, y, th):
+        """True if a car here, pointing along ``th``, points well along the track the
+        right way around: the spot 1 m ahead of it is nearly 1 m further on."""
+        ahead = self.progress(x + math.cos(th), y + math.sin(th))
+        return self.progress_change(self.progress(x, y), ahead) > 0.8
+
+    def _build_progress(self):
+        """Shortest driving distance from the line to every spot, on a grid of about
+        0.2 m, never crossing the line itself: that leaves one way around."""
+        k = self._cell = max(int(round(0.2 / self.resolution)), 1)
+        # keep clear of walls by more than half a diagonal step, so that no step
+        # can jump over a thin wall (a car's center never gets this close anyway)
+        clearance = distance_transform_edt(self.free)[::k, ::k]
+        free = clearance > 0.75 * k
+        ids = np.full(free.shape, -1)
+        rows, cols = np.nonzero(free)
+        ids[rows, cols] = np.arange(len(rows))
+        x, y = self.pixel_to_world(cols * k, rows * k)
+        sx, sy, th = self.start
+        along = (x - sx) * math.cos(th) + (y - sy) * math.sin(th)
+        lateral = -(x - sx) * math.sin(th) + (y - sy) * math.cos(th)
+        at_line = (lateral >= -self.line_right) & (lateral <= self.line_left) & (np.abs(along) < 1.0)
+        size, n = k * self.resolution, len(rows)
+        src, dst, cost = [], [], []
+        for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+            r2, c2 = rows + dr, cols + dc
+            ok = (r2 < free.shape[0]) & (c2 >= 0) & (c2 < free.shape[1])
+            a = np.nonzero(ok)[0]
+            b = ids[r2[a], c2[a]]
+            a, b = a[b >= 0], b[b >= 0]
+            over_line = at_line[a] & at_line[b] & ((along[a] < 0) != (along[b] < 0))
+            a, b = a[~over_line], b[~over_line]
+            src.append(a), dst.append(b), cost.append(np.full(len(a), size * math.hypot(dr, dc)))
+        # one extra node stands for the line; it leads to the cells just past it
+        first = np.nonzero(at_line & (along >= 0) & (along < 2 * size))[0]
+        src.append(np.full(len(first), n)), dst.append(first), cost.append(along[first] + 1e-6)
+        graph = coo_matrix((np.concatenate(cost), (np.concatenate(src), np.concatenate(dst))), shape=(n + 1, n + 1))
+        dist = dijkstra(graph.tocsr(), directed=False, indices=n)[:n]
+        reached = np.isfinite(dist)
+        grid = np.full(free.shape, np.nan)
+        grid[rows[reached], cols[reached]] = dist[reached]
+        # walls get the value of the nearest track cell, so lookups at the edge work
+        near = distance_transform_edt(np.isnan(grid), return_distances=False, return_indices=True)
+        self._progress = grid[near[0], near[1]]
+        just_behind = at_line & (along < 0) & (along > -2 * size) & reached
+        self.lap_length = float(np.median((dist - along)[just_behind])) if just_behind.any() else float(dist[reached].max())
 
 
 def resolve_map(name):

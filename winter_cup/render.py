@@ -101,21 +101,25 @@ def fmt_time(t):
 
 
 def _standing_key(entry):
-    tr, laps, status, *_ = entry
-    if status == "FINISHED":
-        return (0, -tr.get("final_laps", laps), tr["total"] or 0.0)
+    """Live order: cars that completed the race by total time (with penalties), then
+    everyone else by how far around they are on track, then the retired cars."""
+    tr, sample = entry[0], entry[4]
+    laps, status, way = sample[4], sample[5], sample[7]
+    if status == "FINISHED" and laps >= tr["laps"]:
+        return (0, 0.0, tr["total"] or 0.0)
+    if status == "FINISHED":                 # took the flag a lap or more down
+        return (1, -float(laps), tr["total"] or 0.0)
     if status == "RUNNING":
-        marks = tr.get("marks", [0.0])
-        last = marks[laps] if laps < len(marks) else 0.0   # when it completed its latest lap
-        return (1, -laps, last)
-    return (2, -laps, 0.0)
+        return (1, -way, 0.0)
+    return (2, -float(laps), -way)
 
 
 def render_video(track, traces, path, title="", fps=25, size=(1280, 720), tail_s=1.5, speedup=1.0):
     """Write an MP4 replay of one race (or several time-trial runs shown as ghosts).
 
     ``traces``: list of dicts with name, color index, and samples
-    [(t, x, y, theta, laps, status, crashes)] recorded every 1/25 s of race time.
+    [(t, x, y, theta, laps, status, crashes, way, penalty)] recorded every 1/25 s of race time;
+    ``way`` is how far the car is around the track, in laps since the start line.
     """
     import imageio.v2 as imageio  # imported here so races work without video libraries
 
@@ -148,7 +152,7 @@ def render_video(track, traces, path, title="", fps=25, size=(1280, 720), tail_s
             for tr in traces:
                 s = tr["samples"]
                 k = min(int(round(t / sample_dt)), len(s) - 1)
-                _, x, y, th, laps, status, crashes = s[k]
+                _, x, y, th, laps, status, crashes, _, penalty = s[k]
                 color = COLORS[tr["color"] % len(COLORS)]
                 standings.append((tr, laps, status, crashes, s[k], color))
                 if status != "RUNNING":       # finished or retired cars have left the track
@@ -174,7 +178,12 @@ def render_video(track, traces, path, title="", fps=25, size=(1280, 720), tail_s
             y0 = 96
             for i, (tr, laps, status, crashes, sample, color) in enumerate(order):
                 d.rectangle([px0 + 16, y0 + 4, px0 + 30, y0 + 18], fill=color)
-                d.text((px0 + 40, y0), f"{i + 1}. {tr['name']}", fill=(255, 255, 255), font=f_row)
+                name = f"{i + 1}. {tr['name']}"
+                d.text((px0 + 40, y0), name, fill=(255, 255, 255), font=f_row)
+                penalty = sample[8]
+                if penalty:
+                    d.text((px0 + 50 + d.textlength(name, font=f_row), y0), f"+{penalty:.0f} s",
+                           fill=(255, 176, 32), font=f_row)
                 tag = status if status != "RUNNING" else f"lap {min(laps + 1, tr['laps'])}/{tr['laps']}"
                 if status == "FINISHED" and tr.get("total") is not None:
                     down = tr["laps"] - tr.get("final_laps", tr["laps"])

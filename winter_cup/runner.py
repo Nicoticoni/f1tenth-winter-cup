@@ -12,6 +12,8 @@ How a race ends (like a real race):
   even if it is a lap or more down ("+1 lap").
 - Cars that have not crossed the line ``finish_window`` seconds after the
   flag are classified with the laps they have completed.
+- A car that drives the wrong way around the lap is penalized like a crash
+  and put back facing the right way.
 - Only real trouble ends a race early (DNF): a driver error, too many
   crashes, being stuck, or a single lap taking longer than the lap limit.
 """
@@ -46,6 +48,7 @@ class RaceConfig:
     stuck_time: float = 10.0        # DNF if the car stays within 1 m for this long
     respawn_back: float = 1.0       # after a crash, put the car back where it was this long ago
     respawn_clearance: float = 1.0  # ...or further back, so it lands at least this far (m) from other cars
+    wrong_way: float = 3.0          # meters backwards around the lap before it counts as a wrong-way crash
     finish_window: float = 60.0     # after the flag, cars still out are classified after this long
     seed: int = 12345
     verbose: bool = True
@@ -62,6 +65,7 @@ class CarResult:
     finish_time: Optional[float] = None   # race clock when the car took the flag (or was classified)
     crashes: int = 0
     contacts: int = 0               # crashes that were contact with another car (included in crashes)
+    wrong_ways: int = 0             # crashes that were for driving the wrong way (included in crashes)
     penalty: float = 0.0
     late_steps: int = 0
     steps: int = 0
@@ -91,6 +95,47 @@ class _Car:
         self.anchor = (pose[0], pose[1])
         self.anchor_t = 0.0
         self.samples = []
+        # way around the lap, in meters driven forwards (backwards counts down)
+        self.track = track
+        self.at = track.progress(pose[0], pose[1])
+        self.way = track.progress_change(0.0, self.at)     # from the line; < 0 on the grid behind it
+        self.best_way = self.way
+        self.recent_way = deque([self.way], maxlen=int(0.25 / DT))
+        self.good = deque([(0.0, pose[0], pose[1], pose[2], self.way)], maxlen=int(20.0 / DT))   # right-way poses
+        self.turned_at = 0.0        # way around the lap at the latest wrong-way penalty
+        self.turned_again = 0       # how many of them in a row without getting past that spot
+
+    def moved(self, x, y):
+        """Update the way around the lap; returns the change (< 0 is backwards)."""
+        at = self.track.progress(x, y)
+        change = self.track.progress_change(self.at, at)
+        self.at = at
+        self.way += change
+        return change
+
+    def follow(self, t, x, y, th):
+        self.moved(x, y)
+        self.recent_way.append(self.way)
+        if self.way >= self.best_way:
+            self.best_way = self.way
+            if self.track.faces_forward(x, y, th):
+                self.good.append((t, x, y, th, self.way))
+
+    def sample(self, t, x, y, th):
+        """One frame for the replay (see render_video)."""
+        r = self.res
+        return (round(t, 3), x, y, th, max(r.laps, 0), r.status, r.crashes,
+                self.way / self.track.lap_length, r.penalty)
+
+    @property
+    def backwards(self):
+        """Meters this car is behind the furthest point it reached."""
+        return self.best_way - self.way
+
+    @property
+    def going_backwards(self):
+        """True while the car is moving the wrong way around (not just nudging back)."""
+        return self.backwards > 0.5 and self.recent_way[-1] < self.recent_way[0] - 0.1
 
 
 class _Race:
@@ -181,6 +226,7 @@ def run_race(track, drivers: List[LoadedDriver], grid_poses, cfg: RaceConfig, re
                 _count_laps(c, track, c.prev, (x, y), t, race)
                 c.prev = (x, y)
                 c.history.append((t, x, y, th))
+                c.follow(t, x, y, th)
                 if c.res.status == "FINISHED":
                     _park(c, env)      # finished cars leave the track so they block nobody
                 elif t - c.marks[-1] > lap_limit:
@@ -196,6 +242,9 @@ def run_race(track, drivers: List[LoadedDriver], grid_poses, cfg: RaceConfig, re
                                          CAR_LENGTH, CAR_WIDTH) for c in active}
             now = {(a.idx, b.idx) for a, b in combinations(active, 2) if collision(verts[a.idx], verts[b.idx])}
             for i, j in now - touching:            # only a new contact is judged
+                if cars[i].going_backwards != cars[j].going_backwards:
+                    at_fault.add(i if cars[i].going_backwards else j)   # the wrong-way car is at fault
+                    continue
                 if _is_at_fault(obs, i, j):
                     at_fault.add(i)
                 if _is_at_fault(obs, j, i):
@@ -210,10 +259,16 @@ def run_race(track, drivers: List[LoadedDriver], grid_poses, cfg: RaceConfig, re
                 continue
             i = c.idx
             crashed_wall = bool(env.sim.agents[i].in_collision)
-            if crashed_wall or i in at_fault:
-                if not crashed_wall:
+            wrong_way = c.backwards > cfg.wrong_way
+            if crashed_wall or i in at_fault or wrong_way:
+                if crashed_wall:
+                    what = "crashed"
+                elif i in at_fault:
                     c.res.contacts += 1
-                what = "crashed" if crashed_wall else "ran into another car"
+                    what = "ran into another car"
+                else:
+                    c.res.wrong_ways += 1
+                    what = "drove the wrong way"
                 _crash(c, cars, env, track, t, race, what)
                 continue
             x, y = float(obs["poses_x"][i]), float(obs["poses_y"][i])
@@ -226,8 +281,13 @@ def run_race(track, drivers: List[LoadedDriver], grid_poses, cfg: RaceConfig, re
         if record and step % RECORD_EVERY == 0:
             for c in cars:
                 i = c.idx
-                c.samples.append((round(t, 3), float(obs["poses_x"][i]), float(obs["poses_y"][i]),
-                                  float(obs["poses_theta"][i]), max(c.res.laps, 0), c.res.status, c.res.crashes))
+                c.samples.append(c.sample(t, float(obs["poses_x"][i]), float(obs["poses_y"][i]),
+                                          float(obs["poses_theta"][i])))
+
+    if record:      # one last frame, so the replay ends on the final result
+        for c in cars:
+            last = c.samples[-1] if c.samples else (0.0, *grid_poses[c.idx])
+            c.samples.append(c.sample(last[0] + RECORD_EVERY * DT, *last[1:4]))
 
     traces = [{"name": c.res.name, "display": c.res.display, "samples": c.samples,
                "marks": c.marks, "laps": cfg.laps, "total": c.res.total_time, "final_laps": c.res.laps}
@@ -291,8 +351,17 @@ def _crash(c, cars, env, track, t, race, what):
         return
     # Respawn where the car was respawn_back seconds ago, stopped. If another car
     # is near that spot, go further back so the car is not dropped onto it.
-    target = t - cfg.respawn_back
-    candidates = [h for h in c.history if h[0] <= target] or [c.history[0]]
+    # A car that was going the wrong way goes back to where it last went the right way.
+    # It had started to turn there, so go 2 m before that spot, and further each time
+    # it turns around again at the same place, or it would just repeat the same turn.
+    turned = c.going_backwards or c.backwards > cfg.wrong_way
+    if turned:
+        c.turned_again = c.turned_again + 1 if c.best_way < c.turned_at + 5.0 and c.turned_again else 1
+        c.turned_at = max(c.best_way, c.turned_at) if c.turned_again > 1 else c.best_way
+        candidates = [g[:4] for g in c.good if g[4] <= c.turned_at - 2.0 * c.turned_again] or [c.good[0][:4]]
+    else:
+        target = t - cfg.respawn_back
+        candidates = [h for h in c.history if h[0] <= target] or [c.history[0]]
     others = [env.sim.agents[o.idx].state[0:2] for o in cars if o is not c and o.res.status == "RUNNING"]
     pose = candidates[0]
     for h in reversed(candidates):
@@ -304,6 +373,14 @@ def _crash(c, cars, env, track, t, race, what):
     env.sim.agents[c.idx].reset(np.array([x, y, th]))
     _count_laps(c, track, old, (x, y), t, race)   # going back over the line undoes a lap
     c.prev = (x, y)
+    # being put back is not driving backwards: lower the mark by the same distance
+    # (after a wrong-way respawn the car starts again with a clean slate)
+    change = c.moved(x, y)
+    c.best_way = c.way if turned else max(c.best_way + min(change, 0.0), c.way)
+    c.recent_way.clear()
+    c.recent_way.append(c.way)
+    while len(c.good) > 1 and c.good[-1][0] > pose[0]:
+        c.good.pop()
     c.anchor, c.anchor_t = (x, y), t
     c.history.clear()
     c.history.append((t, x, y, th))
