@@ -9,7 +9,7 @@ tracks it has never seen, don't cheat, submit before the deadline.
 |---|---|
 | Kit released | Sat Dec 26, 2026 |
 | Submission deadline | Thu Jan 21, 2027, 11:59 PM CT |
-| Race day, streamed on Teams | Fri Jan 22, 2027, time to be announced |
+| Race day, in person and streamed on Teams | Fri Jan 22, 2027, room and time to be announced |
 
 Times are US Central.
 
